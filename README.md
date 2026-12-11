@@ -40,8 +40,12 @@ After adding/changing the token in `.env.local`, restart the server.
 | `/` | Hero + Trending / Popular Movies / Popular TV / Top Rated rows |
 | `/movies` | Popular + Top Rated movies grid |
 | `/tv` | Popular TV shows grid |
-| `/movie/[id]` | Movie details, cast, similar titles, YouTube trailer (SEO metadata per title) |
-| `/tv/[id]` | TV show details, cast, similar titles, YouTube trailer |
+| `/movie/[id]` | Movie details, cast, similar titles, YouTube trailer, Where to Watch (SEO metadata per title) |
+| `/tv/[id]` | TV show details, cast, similar titles, YouTube trailer, Where to Watch |
+
+**Streaming:** TMDB does not host video. Detail pages show TMDB/JustWatch
+streaming, rent and buy providers per country (`?region=CA|IN|US|GB`, default
+`CA`) and link out to the official provider; trailers stream from YouTube.
 | `/search?q=` | Search across movies & TV |
 | `/sitemap.xml`, `/robots.txt` | Generated SEO files |
 

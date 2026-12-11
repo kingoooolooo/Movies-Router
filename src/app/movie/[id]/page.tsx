@@ -2,9 +2,12 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import MediaDetail from "@/components/MediaDetail";
-import { getMediaDetails } from "@/lib/tmdb";
+import { getMediaDetails, normalizeWatchRegion } from "@/lib/tmdb";
 
-type Props = { params: Promise<{ id: string }> };
+type Props = {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ region?: string }>;
+};
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
@@ -16,14 +19,16 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-async function MovieContent({ params }: Props) {
+async function MovieContent({ params, searchParams }: Props) {
   const { id } = await params;
-  const details = await getMediaDetails("movie", Number(id));
+  const { region } = await searchParams;
+  const watchRegion = normalizeWatchRegion(region);
+  const details = await getMediaDetails("movie", Number(id), watchRegion);
   if (!details) notFound();
-  return <MediaDetail details={details} />;
+  return <MediaDetail details={details} region={watchRegion} />;
 }
 
-export default function MoviePage({ params }: Props) {
+export default function MoviePage(props: Props) {
   return (
     <Suspense
       fallback={
@@ -33,7 +38,7 @@ export default function MoviePage({ params }: Props) {
         </main>
       }
     >
-      <MovieContent params={params} />
+      <MovieContent params={props.params} searchParams={props.searchParams} />
     </Suspense>
   );
 }

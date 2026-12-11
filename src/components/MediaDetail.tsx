@@ -3,8 +3,15 @@ import Link from "next/link";
 import { imageUrl, mediaHref, type MediaDetails } from "@/lib/tmdb";
 import MediaCard from "./MediaCard";
 import Trailer from "./Trailer";
+import WatchProvidersSection from "./WatchProviders";
 
-export default function MediaDetail({ details }: { details: MediaDetails }) {
+export default function MediaDetail({
+  details,
+  region = "CA",
+}: {
+  details: MediaDetails;
+  region?: string;
+}) {
   const backdrop = imageUrl(details.backdrop_path, "original");
   const poster = imageUrl(details.poster_path, "w500");
   const year = details.date ? details.date.slice(0, 4) : "";
@@ -52,6 +59,14 @@ export default function MediaDetail({ details }: { details: MediaDetails }) {
               </p>
             )}
             <p className="mt-5 max-w-3xl leading-relaxed text-zinc-300">{details.overview}</p>
+            <div className="mt-6 flex flex-wrap gap-3">
+              <a href="#watch" className="rounded-full bg-amber-400 px-5 py-2.5 text-sm font-bold text-black transition hover:bg-amber-300">
+                ▶ Where to watch
+              </a>
+              <a href="#trailer" className="rounded-full border border-white/25 bg-white/5 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-white/15">
+                Watch trailer
+              </a>
+            </div>
           </div>
         </div>
       </section>
@@ -69,6 +84,8 @@ export default function MediaDetail({ details }: { details: MediaDetails }) {
           </p>
         )}
       </section>
+
+      <WatchProvidersSection details={details} region={region} />
 
       {details.cast.length > 0 && (
         <section className="mx-auto max-w-7xl px-4 pb-12 sm:px-6">

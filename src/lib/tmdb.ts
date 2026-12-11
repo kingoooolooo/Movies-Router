@@ -21,12 +21,34 @@ export interface CastMember {
   profile_path: string | null;
 }
 
+export interface WatchProvider {
+  id: number;
+  name: string;
+  logo_path: string | null;
+}
+
+export interface WatchProviders {
+  region: string;
+  link: string | null;
+  stream: WatchProvider[];
+  rent: WatchProvider[];
+  buy: WatchProvider[];
+}
+
+export const WATCH_REGIONS = ["CA", "IN", "US", "GB"] as const;
+
+export function normalizeWatchRegion(value?: string | null) {
+  const upper = (value ?? "").toUpperCase();
+  return (WATCH_REGIONS as readonly string[]).includes(upper) ? upper : "CA";
+}
+
 export interface MediaDetails extends MediaItem {
   genres: string[];
   runtime: string;
   cast: CastMember[];
   trailerKey: string | null;
   similar: MediaItem[];
+  watch: WatchProviders;
 }
 
 const TMDB_BASE = "https://api.themoviedb.org/3";
@@ -77,6 +99,7 @@ function demoDetails(item: MediaItem): MediaDetails {
       { id: 1, name: "Demo Cast", character: "Add your TMDB token for real cast data", profile_path: null },
     ],
     trailerKey: null,
+    watch: { region: "CA", link: null, stream: [], rent: [], buy: [] },
     similar: DEMO_ITEMS.filter((d) => d.id !== item.id).slice(0, 6),
   };
 }
@@ -174,6 +197,19 @@ export async function searchMedia(query: string) {
   return results.filter((r) => r.media_type !== "person").map((r) => normalize(r, "movie"));
 }
 
+interface RawProvider {
+  provider_id: number;
+  provider_name: string;
+  logo_path?: string | null;
+}
+
+interface RawRegionProviders {
+  link?: string;
+  flatrate?: RawProvider[];
+  rent?: RawProvider[];
+  buy?: RawProvider[];
+}
+
 interface RawDetails extends RawItem {
   genres?: { id: number; name: string }[];
   runtime?: number;
@@ -181,17 +217,41 @@ interface RawDetails extends RawItem {
   credits?: { cast?: { id: number; name: string; character?: string; profile_path?: string | null }[] };
   videos?: { results?: { key: string; site: string; type: string }[] };
   similar?: { results?: RawItem[] };
+  "watch/providers"?: { results?: Record<string, RawRegionProviders> };
 }
 
-export async function getMediaDetails(type: MediaType, id: number) {
+function mapProviders(list?: RawProvider[]): WatchProvider[] {
+  return (list ?? []).map((p) => ({
+    id: p.provider_id,
+    name: p.provider_name,
+    logo_path: p.logo_path ?? null,
+  }));
+}
+
+function parseWatch(data: RawDetails, region: string): WatchProviders {
+  const results = data["watch/providers"]?.results ?? {};
+  const chosen = results[region] ?? results.US ?? {};
+  return {
+    region: results[region] ? region : results.US ? "US" : region,
+    link: chosen.link ?? null,
+    stream: mapProviders(chosen.flatrate),
+    rent: mapProviders(chosen.rent),
+    buy: mapProviders(chosen.buy),
+  };
+}
+
+export async function getMediaDetails(type: MediaType, id: number, regionInput?: string) {
   "use cache";
   cacheLife("hours");
+  const region = normalizeWatchRegion(regionInput);
   const data: RawDetails | null = await tmdbGet(
-    `/${type}/${id}?append_to_response=credits,videos,similar`,
+    `/${type}/${id}?append_to_response=credits,videos,similar,watch/providers`,
   );
   if (!data) {
     const demo = DEMO_ITEMS.find((d) => d.id === id && d.media_type === type);
-    return demo ? demoDetails(demo) : null;
+    if (!demo) return null;
+    const details = demoDetails(demo);
+    return { ...details, watch: { ...details.watch, region } };
   }
   const base = normalize(data, type);
   const trailer = data.videos?.results?.find(
@@ -215,6 +275,7 @@ export async function getMediaDetails(type: MediaType, id: number) {
       profile_path: c.profile_path ?? null,
     })),
     trailerKey: trailer?.key ?? null,
+    watch: parseWatch(data, region),
     similar: (data.similar?.results ?? []).map((r) => normalize(r, type)),
   };
   return details;
