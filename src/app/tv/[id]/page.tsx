@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
 import MediaDetail from "@/components/MediaDetail";
 import { getMediaDetails } from "@/lib/tmdb";
 
@@ -15,9 +16,24 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-export default async function TvShowPage({ params }: Props) {
+async function TvContent({ params }: Props) {
   const { id } = await params;
   const details = await getMediaDetails("tv", Number(id));
   if (!details) notFound();
   return <MediaDetail details={details} />;
+}
+
+export default function TvShowPage({ params }: Props) {
+  return (
+    <Suspense
+      fallback={
+        <main className="mx-auto max-w-7xl px-4 py-16 sm:px-6" aria-label="Loading TV show">
+          <div className="h-12 w-80 max-w-full animate-pulse rounded-lg bg-white/10" />
+          <div className="mt-6 aspect-video w-full animate-pulse rounded-2xl bg-white/[0.07]" />
+        </main>
+      }
+    >
+      <TvContent params={params} />
+    </Suspense>
+  );
 }
