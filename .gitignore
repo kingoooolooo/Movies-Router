@@ -40,7 +40,3 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
-
-# private library files (never commit personal media)
-/media-library/*
-!/media-library/.gitkeep

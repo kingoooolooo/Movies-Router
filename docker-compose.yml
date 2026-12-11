@@ -19,9 +19,6 @@ services:
     # Only reachable from the host itself - public traffic goes through Nginx.
     ports:
       - "127.0.0.1:3000:3000"
-    # Your private library files live on the VPS host so uploads survive rebuilds.
-    volumes:
-      - ./media-library:/app/media-library
 
 secrets:
   tmdb_token:

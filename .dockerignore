@@ -12,4 +12,3 @@ deploy
 Dockerfile
 docker-compose.yml
 .dockerignore
-media-library

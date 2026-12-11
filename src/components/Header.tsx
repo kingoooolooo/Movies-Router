@@ -4,7 +4,6 @@ const LINKS = [
   { href: "/", label: "Home" },
   { href: "/movies", label: "Movies" },
   { href: "/tv", label: "TV Shows" },
-  { href: "/library", label: "My Library" },
 ];
 
 export default function Header() {
