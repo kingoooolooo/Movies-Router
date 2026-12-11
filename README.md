@@ -1,36 +1,119 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Movie's Router
 
-## Getting Started
+API-driven movie & TV website built with **Next.js (App Router) + TMDB**, following the
+*Movie Website Architecture & Canadian VPS Deployment Guide*.
 
-First, run the development server:
+Metadata, posters, cast and trailers are fetched server-side from TMDB — no media
+files are hosted by this app. Trailers are official YouTube embeds only.
+
+## 1. Get a TMDB token (do this now, not after hosting)
+
+1. Create a free account at https://www.themoviedb.org
+2. Go to **Settings → API** and create an API key / copy the **API Read Access Token**
+3. If TMDB asks for an application URL, enter `http://localhost:3000` for now —
+   you can edit it later after deployment. A token does **not** require a hosted site.
+4. Copy `.env.example` to `.env.local` and paste the token:
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+TMDB_READ_TOKEN=your_token_here
+NEXT_PUBLIC_SITE_URL=http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Without a token the site runs in **demo mode** with sample titles, so you can
+build and preview the full UI first.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## 2. Run locally
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npm install
+npm run dev     # http://localhost:3000
+npm run build   # production build check
+npm start       # run the production build
+```
 
-## Learn More
+After adding/changing the token in `.env.local`, restart the server.
 
-To learn more about Next.js, take a look at the following resources:
+## 3. Pages
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+| Route | Description |
+|---|---|
+| `/` | Hero + Trending / Popular Movies / Popular TV / Top Rated rows |
+| `/movies` | Popular + Top Rated movies grid |
+| `/tv` | Popular TV shows grid |
+| `/movie/[id]` | Movie details, cast, similar titles, YouTube trailer (SEO metadata per title) |
+| `/tv/[id]` | TV show details, cast, similar titles, YouTube trailer |
+| `/search?q=` | Search across movies & TV |
+| `/sitemap.xml`, `/robots.txt` | Generated SEO files |
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## 4. Deploy on a Canadian VPS with Docker (recommended)
 
-## Deploy on Vercel
+Flow: `git push` → GitHub Actions → SSH into VPS → `docker compose up -d --build`
+→ Nginx (host) → Certbot HTTPS.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Ubuntu 24.04 LTS, 2 GB+ RAM (OVH Beauharnois / DigitalOcean Toronto / Vultr Toronto).
+On a 2 GB VPS, add swap if builds run out of memory
+(`sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile`).
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+### 4a. One-time VPS setup
+
+```bash
+sudo apt update && sudo apt upgrade -y
+sudo apt install -y nginx git
+# Docker (official convenience script)
+curl -fsSL https://get.docker.com | sudo sh
+sudo usermod -aG docker $USER   # log out/in after this
+
+git clone https://github.com/YOUR_USERNAME/movies-router.git /var/www/movies-router
+cd /var/www/movies-router
+
+# Secrets / config — this file lives ONLY on the VPS, never in Git:
+cp .env.example .env
+nano .env   # set TMDB_READ_TOKEN and NEXT_PUBLIC_SITE_URL=https://yourdomain.com
+
+docker compose up -d --build
+docker compose ps
+```
+
+### 4b. Nginx + free SSL (host, in front of the container)
+
+Install `deploy/nginx-movies-router.conf` as
+`/etc/nginx/sites-available/movies-router` (replace `yourdomain.com`),
+point your domain's DNS **A record** to the VPS IP, then:
+
+```bash
+sudo ln -s /etc/nginx/sites-available/movies-router /etc/nginx/sites-enabled/
+sudo nginx -t && sudo systemctl restart nginx
+sudo ufw allow OpenSSH && sudo ufw allow 'Nginx Full' && sudo ufw enable
+sudo apt install -y certbot python3-certbot-nginx
+sudo certbot --nginx -d yourdomain.com -d www.yourdomain.com
+```
+
+The container only listens on `127.0.0.1:3000`, so all public traffic must come
+through Nginx/HTTPS.
+
+### 4c. Automatic deploys (GitHub Actions)
+
+In your GitHub repo → **Settings → Secrets and variables → Actions**, add:
+
+| Secret | Value |
+|---|---|
+| `VPS_HOST` | VPS IP address |
+| `VPS_USER` | SSH username (the user that cloned the repo) |
+| `VPS_SSH_KEY` | Private SSH key whose public key is in `~/.ssh/authorized_keys` on the VPS |
+| `VPS_PORT` | SSH port (optional, defaults to 22) |
+
+`.github/workflows/deploy.yml` then deploys on every push to `main`.
+Manual deploy on the VPS is just:
+
+```bash
+cd /var/www/movies-router && git pull && docker compose up -d --build
+```
+
+Useful commands: `docker compose logs -f web`, `docker compose restart web`,
+`docker compose down`.
+
+### Alternative: PM2 (no Docker)
+
+`ecosystem.config.js` + the same Nginx config also work with a host Node.js
+install (`npm ci && npm run build && pm2 start ecosystem.config.js`) if you
+prefer not to use Docker.

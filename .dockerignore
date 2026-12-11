@@ -1,0 +1,14 @@
+.git
+.github
+.next
+node_modules
+npm-debug.log*
+.env
+.env.*
+!.env.example
+README.md
+ecosystem.config.js
+deploy
+Dockerfile
+docker-compose.yml
+.dockerignore

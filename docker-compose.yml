@@ -1,0 +1,25 @@
+services:
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-http://localhost:3000}
+      secrets:
+        - tmdb_token
+    image: movies-router:latest
+    container_name: movies-router
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      HOSTNAME: "0.0.0.0"
+    # Only reachable from the host itself - public traffic goes through Nginx.
+    ports:
+      - "127.0.0.1:3000:3000"
+
+secrets:
+  tmdb_token:
+    environment: TMDB_READ_TOKEN
